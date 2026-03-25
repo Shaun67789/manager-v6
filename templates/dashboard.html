@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GroupBot | Elite Command Center</title>
+<meta name="description" content="Advanced Telegram Group Management Dashboard — bot control, live stats, broadcast, and more.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050814;--surface:rgba(15,20,40,0.75);--surface2:rgba(255,255,255,0.04);--primary:#6366f1;--primary-light:#818cf8;--primary-glow:rgba(99,102,241,0.25);--accent:#f43f5e;--accent-glow:rgba(244,63,94,0.2);--cyan:#06b6d4;--success:#10b981;--warning:#f59e0b;--text:#f1f5f9;--text-muted:#64748b;--border:rgba(255,255,255,0.07);--radius:20px;--shadow:0 8px 32px rgba(0,0,0,0.4);}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:0;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 10% 0%,rgba(99,102,241,0.12) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 90% 100%,rgba(244,63,94,0.08) 0%,transparent 50%);pointer-events:none;z-index:0;}
+
+/* ── LAYOUT ── */
+.layout{display:flex;min-height:100vh;position:relative;z-index:1;}
+
+/* ── SIDEBAR ── */
+.sidebar{width:260px;flex-shrink:0;background:rgba(10,14,30,0.9);border-right:1px solid var(--border);padding:28px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.sidebar-logo{padding:8px 12px 24px;border-bottom:1px solid var(--border);margin-bottom:12px;}
+.sidebar-logo h1{font-size:1.4rem;font-weight:800;background:linear-gradient(135deg,var(--primary-light),var(--cyan));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+.sidebar-logo span{font-size:0.78rem;color:var(--text-muted);}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--text-muted);font-size:0.9rem;font-weight:500;cursor:pointer;border:none;background:none;width:100%;text-align:left;transition:all 0.18s;}
+.nav-item:hover{background:var(--surface2);color:var(--text);}
+.nav-item.active{background:var(--primary-glow);color:var(--primary-light);border:1px solid rgba(99,102,241,0.2);}
+.nav-icon{font-size:1.1rem;width:22px;text-align:center;}
+.sidebar-status{margin-top:auto;padding:14px;background:var(--surface2);border-radius:14px;border:1px solid var(--border);}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:8px;}
+.status-dot.online{background:var(--success);box-shadow:0 0 8px var(--success);}
+.status-dot.offline{background:var(--accent);box-shadow:0 0 8px var(--accent);}
+
+/* ── MAIN CONTENT ── */
+.main{flex:1;padding:32px;overflow-y:auto;}
+.page-header{margin-bottom:32px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;}
+.page-title{font-size:2rem;font-weight:800;background:linear-gradient(to right,#fff,#94a3b8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+.page-subtitle{color:var(--text-muted);font-size:0.9rem;margin-top:4px;}
+
+/* ── SECTION TABS ── */
+.section{display:none;}
+.section.active{display:block;}
+
+/* ── ALERTS ── */
+.toast-area{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;max-width:360px;}
+.toast{padding:14px 18px;border-radius:14px;font-size:0.9rem;font-weight:500;display:flex;align-items:center;gap:10px;animation:slideIn 0.3s ease;box-shadow:var(--shadow);}
+.toast-success{background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:#34d399;}
+.toast-error{background:rgba(244,63,94,0.15);border:1px solid rgba(244,63,94,0.3);color:#fb7185;}
+@keyframes slideIn{from{transform:translateX(110%);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes fadeOut{to{opacity:0;transform:translateX(110%);}}
+
+/* ── CARDS ── */
+.card{background:var(--surface);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow);}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
+.card-title{font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:10px;}
+
+/* ── STATS GRID ── */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:18px;margin-bottom:28px;}
+.stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:18px;padding:22px 18px;text-align:center;transition:transform 0.2s,box-shadow 0.2s;cursor:default;}
+.stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 32px rgba(0,0,0,0.3);}
+.stat-card .icon{font-size:1.6rem;margin-bottom:10px;}
+.stat-card .value{font-size:2.2rem;font-weight:800;color:var(--primary-light);text-shadow:0 0 24px var(--primary-glow);line-height:1;}
+.stat-card .label{font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-top:6px;}
+.stat-card.accent-cyan .value{color:var(--cyan);text-shadow:0 0 24px rgba(6,182,212,0.3);}
+.stat-card.accent-success .value{color:var(--success);text-shadow:0 0 24px rgba(16,185,129,0.3);}
+.stat-card.accent-warning .value{color:var(--warning);text-shadow:0 0 24px rgba(245,158,11,0.3);}
+.stat-card.accent-accent .value{color:var(--accent);text-shadow:0 0 24px var(--accent-glow);}
+
+/* ── GRID LAYOUTS ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+.grid-3{display:grid;grid-template-columns:2fr 1fr;gap:24px;}
+.grid-full{grid-column:1/-1;}
+
+/* ── FORMS ── */
+.form-group{margin-bottom:18px;}
+label{display:block;margin-bottom:7px;font-size:0.85rem;color:var(--text-muted);font-weight:500;letter-spacing:0.3px;}
+input,select,textarea{width:100%;padding:12px 16px;background:rgba(0,0,0,0.35);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:inherit;font-size:0.95rem;transition:border-color 0.2s,box-shadow 0.2s;}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-glow);}
+input::placeholder,textarea::placeholder{color:var(--text-muted);}
+select option{background:#0f1428;}
+.inline-form{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end;}
+.inline-form-3{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end;}
+
+/* ── BUTTONS ── */
+.btn{padding:11px 22px;border-radius:12px;border:none;font-weight:600;font-size:0.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:all 0.18s;text-decoration:none;white-space:nowrap;}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-light));color:#fff;box-shadow:0 4px 20px var(--primary-glow);}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 28px var(--primary-glow);}
+.btn-danger{background:linear-gradient(135deg,#be123c,var(--accent));color:#fff;box-shadow:0 4px 20px var(--accent-glow);}
+.btn-danger:hover{transform:translateY(-2px);}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.15);}
+.btn-success{background:linear-gradient(135deg,#059669,var(--success));color:#fff;}
+.btn-warning{background:linear-gradient(135deg,#d97706,var(--warning));color:#fff;}
+.btn-icon{padding:8px;min-width:36px;min-height:36px;border-radius:9px;}
+.btn-sm{padding:7px 14px;font-size:0.82rem;}
+.btn-full{width:100%;}
+
+/* ── TABLE ── */
+.table-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;}
+thead th{padding:13px 16px;color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;border-bottom:1px solid var(--border);background:rgba(0,0,0,0.2);white-space:nowrap;}
+tbody td{padding:13px 16px;border-bottom:1px solid var(--border);font-size:0.9rem;vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:rgba(255,255,255,0.025);}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:100px;font-size:0.75rem;font-weight:600;}
+.badge-primary{background:rgba(99,102,241,0.15);color:var(--primary-light);}
+.badge-success{background:rgba(16,185,129,0.12);color:var(--success);}
+.badge-warning{background:rgba(245,158,11,0.12);color:var(--warning);}
+.badge-danger{background:rgba(244,63,94,0.12);color:var(--accent);}
+.badge-muted{background:var(--surface2);color:var(--text-muted);}
+code{background:rgba(99,102,241,0.1);color:var(--primary-light);padding:3px 8px;border-radius:6px;font-size:0.85rem;font-family:'Courier New',monospace;}
+
+/* ── LOGS ── */
+.log-box{background:rgba(0,0,0,0.3);border-radius:14px;border:1px solid var(--border);max-height:360px;overflow-y:auto;}
+.log-entry{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 16px;border-bottom:1px solid var(--border);gap:16px;font-size:0.86rem;}
+.log-entry:last-child{border-bottom:none;}
+.log-text{color:var(--text);flex:1;line-height:1.4;}
+.log-time{color:var(--text-muted);font-size:0.75rem;white-space:nowrap;flex-shrink:0;font-family:'Courier New',monospace;}
+
+/* ── SEARCH ── */
+.search-bar{display:flex;gap:12px;margin-bottom:24px;}
+.search-bar input{flex:1;}
+
+/* ── TOGGLE ── */
+.toggle-wrap{display:flex;align-items:center;gap:12px;font-size:0.9rem;color:var(--text-muted);}
+.toggle{position:relative;width:46px;height:26px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.slider{position:absolute;inset:0;background:rgba(255,255,255,0.1);border-radius:100px;cursor:pointer;transition:0.3s;border:1px solid var(--border);}
+.slider:before{content:'';position:absolute;height:20px;width:20px;left:2px;bottom:2px;background:#fff;border-radius:50%;transition:0.3s;box-shadow:0 2px 6px rgba(0,0,0,0.3);}
+input:checked+.slider{background:var(--primary);border-color:var(--primary);}
+input:checked+.slider:before{transform:translateX(20px);}
+
+/* ── SECTION SPACING ── */
+.section-gap{display:flex;flex-direction:column;gap:24px;}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:10px;}
+
+/* ── EMPTY STATE ── */
+.empty{text-align:center;padding:48px 20px;color:var(--text-muted);}
+.empty .empty-icon{font-size:3rem;margin-bottom:12px;opacity:0.5;}
+
+/* ── WARNINGS BAR ── */
+.warn-bar-bg{height:6px;background:rgba(255,255,255,0.06);border-radius:100px;overflow:hidden;margin-top:6px;}
+.warn-bar-fill{height:100%;border-radius:100px;background:linear-gradient(to right,var(--warning),var(--accent));}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){
+  .sidebar{display:none;}
+  .main{padding:20px;}
+  .grid-2,.grid-3{grid-template-columns:1fr;}
+  .inline-form,.inline-form-3{grid-template-columns:1fr;}
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+}
+</style>
+</head>
+<body>
+
+<!-- TOAST NOTIFICATIONS -->
+<div class="toast-area" id="toastArea"></div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <h1>⚡ GroupBot</h1>
+      <span>Elite Command Center</span>
+    </div>
+
+    <button class="nav-item active" onclick="showSection('overview')" id="nav-overview">
+      <span class="nav-icon">📊</span> Overview
+    </button>
+    <button class="nav-item" onclick="showSection('users')" id="nav-users">
+      <span class="nav-icon">👥</span> Users
+    </button>
+    <button class="nav-item" onclick="showSection('groups')" id="nav-groups">
+      <span class="nav-icon">🏘️</span> Groups
+    </button>
+    <button class="nav-item" onclick="showSection('broadcast')" id="nav-broadcast">
+      <span class="nav-icon">📢</span> Broadcast
+    </button>
+    <button class="nav-item" onclick="showSection('tools')" id="nav-tools">
+      <span class="nav-icon">🛠️</span> Remote Tools
+    </button>
+    <button class="nav-item" onclick="showSection('logs')" id="nav-logs">
+      <span class="nav-icon">📜</span> Logs
+    </button>
+    <button class="nav-item" onclick="showSection('settings')" id="nav-settings">
+      <span class="nav-icon">⚙️</span> Settings
+    </button>
+
+    <div class="sidebar-status">
+      <div style="font-size:0.8rem;margin-bottom:8px;color:var(--text-muted);font-weight:600;">BOT STATUS</div>
+      <div style="display:flex;align-items:center;font-size:0.88rem;font-weight:600;" id="sidebarStatus">
+        {% if config.is_running %}
+          <span class="status-dot online"></span> System Online
+        {% else %}
+          <span class="status-dot offline"></span> System Offline
+        {% endif %}
+      </div>
+      <div style="margin-top:12px;">
+        <form action="/api/toggle" method="POST">
+          <button type="submit" class="btn btn-full {% if config.is_running %}btn-danger{% else %}btn-primary{% endif %}" style="font-size:0.85rem;padding:10px;">
+            {% if config.is_running %}🛑 Stop Bot{% else %}🚀 Start Bot{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ── OVERVIEW ── -->
+    <section class="section active" id="section-overview">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Overview</div>
+          <div class="page-subtitle">Live intelligence dashboard — auto-refreshes every 30s</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="/api/download_db" class="btn btn-ghost">📥 Download DB</a>
+          <form action="/api/sync_data" method="POST" style="margin:0;">
+            <button type="submit" class="btn btn-ghost">🧠 Sync Intelligence</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="icon">👥</div>
+          <div class="value" id="stat-users">{{ stats.total_users }}</div>
+          <div class="label">Registered Users</div>
+        </div>
+        <div class="stat-card accent-cyan">
+          <div class="icon">🏘️</div>
+          <div class="value" id="stat-groups">{{ stats.total_groups }}</div>
+          <div class="label">Managed Groups</div>
+        </div>
+        <div class="stat-card accent-success">
+          <div class="icon">💬</div>
+          <div class="value" id="stat-messages">{{ stats.total_messages }}</div>
+          <div class="label">Messages Processed</div>
+        </div>
+        <div class="stat-card accent-warning">
+          <div class="icon">🔍</div>
+          <div class="value" id="stat-filters">{{ stats.total_filters }}</div>
+          <div class="label">Active Filters</div>
+        </div>
+        <div class="stat-card accent-accent">
+          <div class="icon">🚫</div>
+          <div class="value" id="stat-badwords">{{ stats.total_bad_words }}</div>
+          <div class="label">Bad Words</div>
+        </div>
+        <div class="stat-card">
+          <div class="icon">📋</div>
+          <div class="value" id="stat-logs">{{ stats.total_logs }}</div>
+          <div class="label">Log Entries</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:24px;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📜 Recent Activity</div>
+            <form action="/api/clear_logs" method="POST" style="margin:0;">
+              <button type="submit" class="btn btn-ghost btn-sm" onclick="return confirm('Clear all logs?')">🧹 Clear</button>
+            </form>
+          </div>
+          <div class="log-box" id="liveLogBox">
+            {% if logs %}
+              {% for log in logs %}
+              <div class="log-entry">
+                <span class="log-text">{{ log.event }}</span>
+                <span class="log-time">{{ log.timestamp }}</span>
+              </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty"><div class="empty-icon">📭</div>No logs yet</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">⚠️ Warnings Leaderboard</div>
+            <span class="badge badge-warning">Top 10</span>
+          </div>
+          {% if warnings_board %}
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>User</th><th>ID</th><th>Warnings</th><th></th></tr></thead>
+                <tbody>
+                {% for w in warnings_board %}
+                <tr>
+                  <td style="font-weight:600;">{{ w.name }}</td>
+                  <td><code>{{ w.user_id }}</code></td>
+                  <td>
+                    <span class="badge {% if w.warnings >= 3 %}badge-danger{% elif w.warnings == 2 %}badge-warning{% else %}badge-primary{% endif %}">
+                      {{ w.warnings }}/3
+                    </span>
+                    <div class="warn-bar-bg"><div class="warn-bar-fill" style="width:{{ (w.warnings/3*100)|int }}%"></div></div>
+                  </td>
+                  <td>
+                    <form action="/api/reset_warnings" method="POST" style="margin:0;">
+                      <input type="hidden" name="user_id" value="{{ w.user_id }}">
+                      <button type="submit" class="btn btn-ghost btn-icon btn-sm" title="Reset warnings">↺</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty"><div class="empty-icon">✅</div>No warnings issued</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- ── USERS ── -->
+    <section class="section" id="section-users">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Users Registry</div>
+          <div class="page-subtitle">{{ users|length }} registered users</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:24px;">
+        <div class="card-title" style="margin-bottom:18px;">➕ Add User Manually</div>
+        <form action="/api/manual_add" method="POST">
+          <input type="hidden" name="type" value="user">
+          <div class="inline-form">
+            <div class="form-group" style="margin:0;">
+              <label>User ID</label>
+              <input type="text" name="id" placeholder="123456789" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Display Name</label>
+              <input type="text" name="name" placeholder="John Doe">
+            </div>
+            <button type="submit" class="btn btn-primary">Add User</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">👥 All Users</div>
+          <form action="/" method="GET" style="display:flex;gap:10px;margin:0;">
+            <input type="text" name="search" placeholder="Search…" value="{{ search_query or '' }}" style="width:180px;padding:8px 12px;font-size:0.85rem;">
+            <button type="submit" class="btn btn-ghost btn-sm">Search</button>
+            {% if search_query %}<a href="/" class="btn btn-ghost btn-sm">Clear</a>{% endif %}
+          </form>
+        </div>
+        {% if users %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>User ID</th>
+                <th>Warnings</th>
+                <th>Role</th>
+                <th>First Seen</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for uid, u in users.items() %}
+              <tr>
+                <td style="font-weight:600;">{{ u.name or 'Unknown' }}</td>
+                <td><code>{{ uid }}</code></td>
+                <td>
+                  {% if u.warnings and u.warnings > 0 %}
+                    <span class="badge {% if u.warnings >= 3 %}badge-danger{% elif u.warnings >= 2 %}badge-warning{% else %}badge-primary{% endif %}">{{ u.warnings }}/3</span>
+                  {% else %}
+                    <span class="badge badge-success">Clean</span>
+                  {% endif %}
+                </td>
+                <td><span class="badge badge-muted">{{ u.role or 'member' }}</span></td>
+                <td style="color:var(--text-muted);font-size:0.82rem;">{{ u.first_seen or '—' }}</td>
+                <td>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    {% if u.warnings and u.warnings > 0 %}
+                    <form action="/api/reset_warnings" method="POST" style="margin:0;">
+                      <input type="hidden" name="user_id" value="{{ uid }}">
+                      <button class="btn btn-ghost btn-sm btn-icon" title="Reset warnings">↺</button>
+                    </form>
+                    {% endif %}
+                    <form action="/api/delete_entry" method="POST" style="margin:0;" onsubmit="return confirm('Delete this user?')">
+                      <input type="hidden" name="type" value="user">
+                      <input type="hidden" name="id" value="{{ uid }}">
+                      <button class="btn btn-sm" style="background:var(--accent-glow);color:var(--accent);border:1px solid var(--accent-glow);">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="empty"><div class="empty-icon">👤</div>No users registered yet</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- ── GROUPS ── -->
+    <section class="section" id="section-groups">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Groups Registry</div>
+          <div class="page-subtitle">{{ groups|length }} managed groups</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:24px;">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:18px;">➕ Add Group Manually</div>
+          <form action="/api/manual_add" method="POST">
+            <input type="hidden" name="type" value="group">
+            <div class="form-group">
+              <label>Group Chat ID</label>
+              <input type="text" name="id" placeholder="-1001234567890" required>
+            </div>
+            <div class="form-group">
+              <label>Group Name (optional)</label>
+              <input type="text" name="name" placeholder="My Awesome Group">
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Add Group</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:18px;">🔍 Deep Scanner</div>
+          <form action="/api/scan_group" method="POST">
+            <div class="form-group">
+              <label>Target Group ID</label>
+              <input type="text" name="group_id" placeholder="-1001234567890" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Scan &amp; Sync</button>
+          </form>
+          {% if request.query_params.get('success') and 'ScanComplete' in request.query_params.get('success') %}
+          <div style="margin-top:14px;padding:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:12px;font-size:0.85rem;color:var(--success);">
+            ✅ {{ request.query_params.get('success')|replace('ScanComplete:_','') }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🏘️ All Groups</div>
+        </div>
+        {% if groups %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Chat ID</th>
+                <th>Messages</th>
+                <th>Members</th>
+                <th>Filters</th>
+                <th>Anti-Spam</th>
+                <th>Last Active</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for gid, g in groups.items() %}
+              {% set ex = extra_info.get(gid, {}) %}
+              <tr>
+                <td style="font-weight:600;">{{ g.name or ex.name or 'Unknown Group' }}</td>
+                <td><code>{{ gid }}</code></td>
+                <td><span class="badge badge-primary">{{ g.message_count or 0 }}</span></td>
+                <td>{{ g.member_count or ex.member_count or 0 }}</td>
+                <td><span class="badge badge-muted">{{ g.filter_count or 0 }}</span></td>
+                <td>
+                  {% if g.antispam or ex.antispam %}
+                    <span class="badge badge-success">ON</span>
+                  {% else %}
+                    <span class="badge badge-muted">OFF</span>
+                  {% endif %}
+                </td>
+                <td style="color:var(--text-muted);font-size:0.82rem;">{{ g.last_active or ex.last_active or '—' }}</td>
+                <td>
+                  <form action="/api/delete_entry" method="POST" style="margin:0;" onsubmit="return confirm('Delete this group?')">
+                    <input type="hidden" name="type" value="group">
+                    <input type="hidden" name="id" value="{{ gid }}">
+                    <button class="btn btn-sm" style="background:var(--accent-glow);color:var(--accent);border:1px solid var(--accent-glow);">Delete</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="empty"><div class="empty-icon">🏘️</div>No groups registered yet</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- ── BROADCAST ── -->
+    <section class="section" id="section-broadcast">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Global Broadcast</div>
+          <div class="page-subtitle">Transmit messages to all users or groups</div>
+        </div>
+      </div>
+      <div class="card" style="max-width:700px;">
+        <div class="card-title" style="margin-bottom:20px;">📢 Compose Broadcast</div>
+        <form action="/api/broadcast" method="POST">
+          <div class="form-group">
+            <label>Message (HTML tags supported: &lt;b&gt;, &lt;i&gt;, &lt;code&gt;, &lt;a&gt;)</label>
+            <textarea name="message" rows="5" placeholder="Type your broadcast message here…" required></textarea>
+          </div>
+          <div class="form-group">
+            <label>Recipient Target</label>
+            <select name="target">
+              <option value="groups">📡 All Groups ({{ stats.total_groups }} targets)</option>
+              <option value="users">👤 All Users ({{ stats.total_users }} targets)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full" style="margin-top:4px;">🚀 Transmit Broadcast</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ── REMOTE TOOLS ── -->
+    <section class="section" id="section-tools">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Remote Tools</div>
+          <div class="page-subtitle">Execute administrative actions on any group</div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:20px;">🛡️ Remote User Action</div>
+          <form action="/api/remote_action" method="POST">
+            <div class="form-group">
+              <label>Group Chat ID</label>
+              <input type="text" name="group_id" placeholder="-1001234567890" required>
+            </div>
+            <div class="form-group">
+              <label>Target User ID</label>
+              <input type="text" name="user_id" placeholder="123456789" required>
+            </div>
+            <div class="form-group">
+              <label>Action</label>
+              <select name="action">
+                <option value="ban">🔨 Permanently Ban</option>
+                <option value="kick">👢 Kick (Soft Ban)</option>
+                <option value="mute">🔇 Mute User</option>
+                <option value="unmute">🔊 Unmute User</option>
+                <option value="promote">⏫ Promote to Admin</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-danger btn-full" onclick="return confirm('Execute this remote action?')">⚡ Execute Action</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:20px;">🧪 Bot Health Check</div>
+          <div id="healthDisplay" style="display:flex;flex-direction:column;gap:14px;">
+            <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+              <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px;">BOT ENGINE</div>
+              <div style="font-size:1.1rem;font-weight:700;" id="healthBot">
+                {% if config.is_running %}
+                  <span style="color:var(--success);">✅ Running</span>
+                {% else %}
+                  <span style="color:var(--accent);">❌ Stopped</span>
+                {% endif %}
+              </div>
+            </div>
+            <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+              <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px;">OWNER</div>
+              <div style="font-weight:600;">@{{ config.owner_username or 'Not Set' }}</div>
+            </div>
+            <div style="background:var(--surface2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+              <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px;">TOKEN STATUS</div>
+              <div style="font-weight:600;">
+                {% if config.bot_token %}
+                  <span style="color:var(--success);">✅ Configured</span>
+                {% else %}
+                  <span style="color:var(--accent);">⚠️ Not Set</span>
+                {% endif %}
+              </div>
+            </div>
+            <button class="btn btn-ghost" onclick="refreshHealth()">🔄 Refresh Status</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── LOGS ── -->
+    <section class="section" id="section-logs">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Operational Logs</div>
+          <div class="page-subtitle">System event history</div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-ghost" onclick="refreshLogs()">🔄 Refresh</button>
+          <form action="/api/clear_logs" method="POST" style="margin:0;">
+            <button type="submit" class="btn btn-ghost" onclick="return confirm('Clear all logs?')">🧹 Clear Logs</button>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="log-box" id="fullLogBox" style="max-height:600px;">
+          {% if logs %}
+            {% for log in logs %}
+            <div class="log-entry">
+              <span class="log-text">{{ log.event }}</span>
+              <span class="log-time">{{ log.timestamp }}</span>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="empty"><div class="empty-icon">📭</div>No logs yet</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- ── SETTINGS ── -->
+    <section class="section" id="section-settings">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Settings</div>
+          <div class="page-subtitle">Bot configuration &amp; credentials</div>
+        </div>
+      </div>
+      <div class="section-gap" style="max-width:680px;">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:20px;">🔑 Bot Credentials</div>
+          <form action="/api/settings" method="POST">
+            <div class="form-group">
+              <label>Bot Token</label>
+              <input type="password" name="bot_token" value="{{ config.bot_token }}" placeholder="1234567890:ABCdef..." autocomplete="new-password">
+            </div>
+            <div class="form-group">
+              <label>Owner Username (without @)</label>
+              <input type="text" name="owner_username" value="{{ config.owner_username }}" placeholder="myusername">
+            </div>
+            <button type="submit" class="btn btn-primary">💾 Save &amp; Apply</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px;">⚠️ Danger Zone</div>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <form action="/api/clear_logs" method="POST" style="margin:0;">
+              <button type="submit" class="btn btn-ghost btn-full" style="color:var(--warning);border-color:rgba(245,158,11,0.2);" onclick="return confirm('Clear all system logs?')">
+                🧹 Clear All Logs
+              </button>
+            </form>
+            <a href="/api/download_db" class="btn btn-ghost btn-full">📥 Export Database (.db)</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+// ── URL PARAM TOASTS ──
+(function(){
+  const p = new URLSearchParams(window.location.search);
+  const s = p.get('success'), e = p.get('error');
+  if(s) showToast('✅ ' + s.replace(/_/g,' '), 'success');
+  if(e) showToast('❌ ' + e.replace(/_/g,' '), 'error');
+  if(s||e){ const u=new URL(location.href); u.searchParams.delete('success'); u.searchParams.delete('error'); history.replaceState({},'',u); }
+})();
+
+function showToast(msg, type='success'){
+  const area=document.getElementById('toastArea');
+  const t=document.createElement('div');
+  t.className='toast toast-'+type;
+  t.textContent=msg;
+  area.appendChild(t);
+  setTimeout(()=>{ t.style.animation='fadeOut 0.4s ease forwards'; setTimeout(()=>t.remove(),400); }, 5000);
+}
+
+// ── SECTION NAVIGATION ──
+function showSection(name){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const sec=document.getElementById('section-'+name);
+  const nav=document.getElementById('nav-'+name);
+  if(sec) sec.classList.add('active');
+  if(nav) nav.classList.add('active');
+}
+
+// ── LIVE STATS POLLING ──
+async function refreshStats(){
+  try{
+    const r=await fetch('/api/stats');
+    const d=await r.json();
+    const set=(id,val)=>{ const el=document.getElementById(id); if(el&&el.textContent!=val) el.textContent=val; };
+    set('stat-users',d.total_users);
+    set('stat-groups',d.total_groups);
+    set('stat-messages',d.total_messages);
+    set('stat-filters',d.total_filters);
+    set('stat-badwords',d.total_bad_words);
+    set('stat-logs',d.total_logs);
+  }catch(e){}
+}
+
+// ── LIVE LOG POLLING ──
+async function refreshLogs(){
+  try{
+    const r=await fetch('/api/logs?limit=30');
+    const logs=await r.json();
+    const html=logs.length
+      ? logs.map(l=>`<div class="log-entry"><span class="log-text">${escHtml(l.event)}</span><span class="log-time">${l.timestamp}</span></div>`).join('')
+      : '<div class="empty"><div class="empty-icon">📭</div>No logs yet</div>';
+    ['liveLogBox','fullLogBox'].forEach(id=>{ const b=document.getElementById(id); if(b) b.innerHTML=html; });
+  }catch(e){}
+}
+
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+async function refreshHealth(){
+  try{
+    const r=await fetch('/api/stats');
+    const d=await r.json();
+    const el=document.getElementById('healthBot');
+    if(el) el.innerHTML=d.is_running?'<span style="color:var(--success);">✅ Running</span>':'<span style="color:var(--accent);">❌ Stopped</span>';
+  }catch(e){}
+}
+
+// Start polling every 30 seconds
+setInterval(refreshStats, 30000);
+setInterval(refreshLogs, 30000);
+
+// Check for active section from hash
+if(location.hash){
+  const sec=location.hash.replace('#','');
+  const valid=['overview','users','groups','broadcast','tools','logs','settings'];
+  if(valid.includes(sec)) showSection(sec);
+}
+</script>
+</body>
+</html>
